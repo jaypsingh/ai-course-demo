@@ -1,19 +1,39 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowUp, Bot, Check, ChevronRight, CircleHelp, Headphones, Sparkles } from 'lucide-react'
+import { createClient } from '@supabase/supabase-js'
 import './style.css'
 
-const faqs = [
+const fallbackFaqs = [
   { icon: '📦', category: 'ORDERS', question: 'Where is my order?', answer: 'Your order usually arrives within 3–5 business days. You can find its status in the confirmation email.' },
   { icon: '↩️', category: 'RETURNS', question: 'How do returns work?', answer: 'You can request a return within 30 days of delivery. Items should be in their original condition.' },
   { icon: '💳', category: 'BILLING', question: 'When will I be charged?', answer: 'Payment is processed when your order ships. A receipt is sent to your email right after.' },
 ]
 
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null
+
 function App() {
+  const [faqs, setFaqs] = useState(fallbackFaqs)
   const [messages, setMessages] = useState([
     { from: 'bot', text: 'Hi there! 👋 I’m here to help. What can I answer for you today?' },
   ])
   const [draft, setDraft] = useState('')
+
+  useEffect(() => {
+    if (!supabase) return
+    supabase
+      .from('faq_entries')
+      .select('id, question, answer')
+      .eq('is_published', true)
+      .order('created_at', { ascending: true })
+      .then(({ data, error }) => {
+        if (!error && data?.length) {
+          setFaqs(data.map((item) => ({ ...item, icon: '✦', category: 'HELP' })))
+        }
+      })
+  }, [])
 
   function sendMessage(text = draft) {
     const clean = text.trim()
